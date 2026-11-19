@@ -136,11 +136,11 @@ predict_record = JaxIVPStructure(
 # methods. scipy: RK23, DOP853, BDF; scikits: cvodes, dopri5, dop853
 # A custom solver also allows for different atol / rtol settings.
 
-solver = make_ivp_solver("scipy", method="BDF", rtol=1e-8, atol=1e-10)
+# solver = make_ivp_solver("scipy", method="BDF", rtol=1e-8, atol=1e-10)
 
-predict_record = JaxIVPStructure(
-    ic_record, rhs_record, obs_record,
-    solver=solver, jit=True
-)
+# predict_record = JaxIVPStructure(
+#     ic_record, rhs_record, obs_record,
+#     solver=solver, jit=True
+# )
 
 ################################################################################
