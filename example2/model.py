@@ -12,10 +12,6 @@ n_params = len(parameter_names)
 
 kwargs = dict(autodiff="jax")
 
-def helper_function(record):
-    """You can define a helper function and use it in predict_record() if you like"""
-    return NotImplementedError
-
 
 def predict_record(params, record):
     """Return model prediction for a single record.
@@ -25,32 +21,33 @@ def predict_record(params, record):
         record: dict with the fields defined in your statistical configuration.
 
     Returns:
-        Scalar or array prediction comparable to record["y_obs"].
+        1-D array with one prediction per time point in record["t"].
     """
-
-    # Unpack params
     theta0, theta1, theta2 = params
 
-    # Unpack record, which can have all kinds of stuff
-    # record is a dict with whatever independent variables there are:
-    # a time array, or controls, or dosage, or initial state, whatever
- 
-    t = record["t"]                 # Time points to predict at
-    U = record["U"]                 # A control array, if needed
-    initial = record["initial"]      # An initial state
+    # Each record supplies its own independent variable(s). Here: time points.
+    t = record["t"]
 
-    # Define your model
+    # Closed-form model, evaluated at all t at once.
+    return theta0 * jnp.exp(theta1 * t) - jnp.sin(theta2 * t)
 
-    # Maybe it's something pretty simple that you can apply to all t at once
-    preds = theta0 * jnp.exp(theta1 * t) - jnp.sin(theta2 * t)
-    # return preds
 
-    # Maybe it's iterative
-    x = jnp.zeros_like(U)
-    x[0] = initial
-    for i in range(len(x) - 2):
-        x[i+1] = theta0 * x[i] + theta1*jnp.sin(t[i]) + theta2 * U[i]
-
-    # return x
-
-    raise NotImplementedError
+# --- Alternative: an iterative model --------------------------------------
+# If your model steps through time (a discrete-time system, say), JAX arrays
+# are immutable, so use jax.lax.scan instead of `x[i+1] = ...`. To try it,
+# add "U" and "initial" to each record in statistical_configuration.py
+# (U needs the same length as t) and rename this to predict_record.
+#
+# import jax
+#
+# def predict_record_iterative(params, record):
+#     theta0, theta1, theta2 = params
+#     t, U, initial = record["t"], record["U"], record["initial"]
+#
+#     def step(x, inputs):
+#         t_i, u_i = inputs
+#         x_next = theta0 * x + theta1 * jnp.sin(t_i) + theta2 * u_i
+#         return x_next, x_next
+#
+#     _, xs = jax.lax.scan(step, initial, (t[:-1], U[:-1]))
+#     return jnp.concatenate([jnp.atleast_1d(initial), xs])
