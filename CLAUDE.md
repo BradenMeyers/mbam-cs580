@@ -70,11 +70,25 @@ Actions on a selected model: Validate/Predict, Fit Data, FIM Analysis, Geodesic,
 
 **Fit Data** (dialog titled "Fit Parameters"): Parameter set, Data set (required, no default; Submit greyed until chosen), Algorithm Levenberg-Marquardt, Method `trf`, "Bound the search near the initial guess" on, Radius ±0.4 per parameter, ftol/xtol/gtol 1e-8, Save as (empty, required).
 
-**Declare Limit**: records a limit *you* decide on rather than one the geodesic detected; "produces the same record a detection does, so everything after it treats the two alike." Fields: Model, Taken from (a parameter set), Direction (one whole-number component per parameter, in the model's own parameterization; "combine two for a ratio", unspecified stay 0), Note (why you believe it, kept with the job), Save as (default `<parameters>__declared`). So it is the manual alternative to Extract point: e.g. in log space a direction of +1 on k1 and -1 on k2 would declare the ratio limit.
+**Declare Limit**: records a limit *you* decide on rather than one the geodesic detected; "produces the same record a detection does, so everything after it treats the two alike." Fields: Model, Taken from (a parameter set), Direction (one whole-number component per parameter, in the model's own parameterization; "combine two for a ratio", unspecified stay 0), Note (why you believe it, kept with the job), Save as (default `<parameters>__declared`). So it is the manual alternative to Extract point: e.g. in log space a direction of +1 on k1 and +1 on k2 declares the ratio limit (both -> infinity, k1/k2 fixed). (Corrected: an earlier version said +1/-1, which is a fixed *product* k1*k2 instead.)
 
 **Compare to Data**: whitened residuals r_w = sqrt(W)(y - f(theta)) of a parameter set against a data set, as an index plot and histogram. Nothing is fitted. Fields: Parameter set, Data set (required), Index plot style (default "Bars, coloured by sign"), Save as (figure name).
 
 **Job record** shows: producing step (e.g. `fim_spectrum`), model, stat-config, parameter set, N eigenvalues, wall time, step statuses.
+
+**Detect limit** (button inside the FIM Spectrum viewer: click a FIM output artifact, then "Detect limit..."). Seen in the live workspace `test2-space` (reduction chain example1 -> example1_10 -> example1_9 -> example1_8). Dialog text read, nothing submitted, and the resulting LIM artifact not yet opened, so the integer-exponent examples below are inferred, not observed.
+- Purpose: produces a **limit record** (artifact tagged `LIM`, default name `<parameters>__limit`, e.g. `example1_8__initial__limit`) saying which direction in parameter space the model runs off to. Same record type that Extract point / Declare Limit produce, so the parameter-map step downstream treats them alike. A FIM-based, cheap guess; no path is followed (the geodesic is the actual check).
+- Fields: Evidence (the FIM spectrum), Strategy, Orientation (collapsed "Orientation" section), Note, Save as. A yellow warning appears if the name exists ("This run will replace it").
+- **Strategy "Name the limit" (`lattice`, default):** "which parameters the limit moves, and how far, as integer exponents in the model's own coordinates". Rounds the sloppy direction to a clean integer pattern, e.g. k10 only = `-1` on k10 (k10 -> 0 in log space); a ratio limit (k3, k4 -> infinity, k3/k4 fixed, seen in the example1_8 geodesic) would be `+1, +1` in log space, matching the geodesic's two velocities at +0.7 (the integer direction is the sign-pattern of the velocity). Direction `+1, -1` would be a fixed product instead. The integers are what make it writable as a reduced model and parameter map.
+- **Strategy "Check for a boundary" (`geometric`):** on a bare spectrum it only weighs the spectral gap (cluster of tiny eigenvalues separated from the rest). Its real use is on a geodesic that stopped at a boundary.
+- **Orientation:** an eigenvector has no sign, so something must choose which way the limit runs (toward 0 or infinity). Default `parameters`: the ray the parameter point already leans toward; reads the point, runs nothing. Other dropdown options not yet inspected.
+- example1_8's FIM spectrum is a smooth ladder, about 10 down to about 0.05, no gap, so lattice is just rounding the sloppiest eigenvector.
+- **Observed result (round 3, lattice run on the geodesic `example1_8__initial__s0`, saved as `example1_8__initial__s0__limit`, 3.5 s):** "Limit named", confidence 1.00. Direction = primitive integer vector `(0,0,1,1,0,0,0,0)` over (k1,k2,k3,k4,k5,k7,k9,C_0), i.e. **k3 +1, k4 +1**: both log-params run to +inf together, k3/k4 stays fixed (a ratio limit; read as exponents, the product k3^1 k4^1 goes to a boundary). The final geodesic velocity (0.70, 0.70) snapped to (1,1). The reduced model should keep r = k3/k4, map in log space = `theta3 - theta4`.
+  - Measurements: decision gap 7.20e+6 (threshold 1.434), lattice alignment 1 (> 0.813), support 2 (nonzero components), linf norm 1 (largest |component|).
+  - Alignment alone means nothing (a random direction clears 0.95); the decision gap is the discriminating number: how many times better the winner is than the best answer built from entirely *disjoint* parameters, vs. what a random direction reaches. Confidence = how far that gap exceeds the random-direction level, **not** the probability the answer is right; a limit with no disjoint rival scores 1. The site marks confidence PROVISIONAL.
+  - Components are in the model's own coordinates (+inf or -inf per coordinate); with log params, -inf means the parameter goes to zero, but the strategy is not told the coordinates are logs, so it does not assume it.
+  - Lattice only *names* a limit; it does not certify a boundary. Certification = run a geodesic along the direction and use the `geometric` strategy. Assumes few parameters participate.
+  - The limit viewer has buttons **Approach...**, **Reverse...**, **Apply limit...** (not yet inspected). Earlier mistake corrected: ratio = `+1,+1` (not `+1,-1`).
 
 ## Reading Validate/Predict output
 
@@ -99,11 +113,103 @@ Example2 result: 0 errors, 3 warnings, 1 note, saved predictions as `pred_parame
 
   - v1 (stiffest) is essentially theta2. v3 (sloppiest) is an anti-correlated theta0/theta1 mix. Ratios: λ1/λ2 ≈ 26, λ2/λ3 ≈ 4.9.
   - **Implication:** by the tutorial's rule of thumb (reduce until every eigenvalue is above 1), this model is already fully constrained, so example2 is a poor MBAM reduction target. A geodesic along v3 will probably not reach a boundary. It is still fine for learning the mechanics (Geodesic dialog, reading plots). For an actual reduction demo, use a model with eigenvalues spanning many decades (like example1's compartment model).
-- Geodesic has been run on example2 (result not recorded here yet).
+- Geodesic has been run on example2 (result not recorded here yet). Example2 FIM files are in `example2/results/`.
 - `example1/` now has `parameters.py` and `statistical_configuration.py` (see below). Upload `model.py` renamed to `example1.py`, since the site names models from the filename and `model` is taken. `model_id` in its parameters is `"example1"`.
 - Unverified guesses in example1's stat-config: the record key for observation times (`"t"`) and whether `prediction_layout` counts 6*25=150 outputs. Validate/Predict will reveal both.
 
+## What "velocity" means in the geodesic output
+
+- The geodesic is a curve theta(t) in parameter space (log-parameters for example1). `t` is its own running time (0 to ~7.65 in round 1, ~0.02 per step), `velocity = d theta/dt`, and it is stored with **unit Euclidean length at every step** (checked: |v| = 1.0000 throughout).
+- Initial velocity = the chosen eigenvector (round 1: k9 -0.44, k10 -0.90 = the sloppiest eigenvector, sign aside). Afterwards the curvature of the model manifold (FIM changing with theta) bends it: v_k10 goes -0.92 (step 10) -> -0.99 (step 100) -> -1.000 (step 300).
+- `tau` is different: distance travelled **in data space** (prediction space). d tau/dt collapses from 0.073 to 0.0001 by step 500, while d(log k10)/dt stays -1. The curve keeps moving at unit speed in parameter space and essentially stops in data space: that is exactly the boundary.
+- Boundary signature: all velocity components -> 0 except the parameters that are running off (here a single one, k10 at -1). Two parameters running together at about +-0.7 (1/sqrt(2)) would indicate a ratio limit (as in the tutorial's k1/k2).
+
+## Example 1 results (all parameters in log space; example1 uploaded as `example1.py`)
+
+Downloaded artifacts live in `example1/results/` and `example2/results/`:
+- `<name>.json` = metadata/provenance (model_id, stat-config, relevon 0.4.0 / pyrelevon 0.3.6 / core 0.2.2, hash of each source file). `<name>.npz` = the arrays.
+- FIM spectrum npz: `eigenvalues (n,)`, `eigenvectors (n, n)` (columns, descending). Geodesic npz: `t`, `tau`, `theta (steps+1, n_params)`, `velocity (steps+1, n_params)` (`t` is the geodesic's own time, an affine parameter, NOT the step index and NOT data time; `theta` is in log space for example1; `velocity = d theta / dt`).
+
+**Geodesic `parameters__s0`** (eigenvector_index 10 = sloppiest of 11, 517 steps, `stopped_reason: "boundary"`, tau 0 -> 0.1146, atol 1e-4, rtol 1e-3, boundary_tol 1e-3):
+- Only **k10** moves substantially: log k10 goes -3.91 -> -11.48 (k10 ~ 1e-5, effectively 0). Final velocity is -1.000 on k10 and 0 on everything else.
+- **k9** drifts down slightly (log -3.00 -> -3.61, 0.050 -> 0.027) as the path settles. Others change < 0.05 in log.
+- tau plateaus by about step 300; k10 keeps falling, which is the signature of a parameter running to a limit.
+- **Reading:** the boundary is **k10 -> 0** (the P5 compartment stops returning mass to the central compartment, so P5 becomes a trap). This is a "parameter goes to zero" limit, so per the tutorial the reduction simply *omits* k10.
+- It is not the k1/k2 rapid-equilibrium limit the seeded parameters were meant to hint at. k1/k2 are *not* sloppy here (see FIM below), so don't expect that limit soon; k1=10, k2=5 are not fast relative to the sampled window.
+
+**FIM spectrum at the example1 start point** (log-parameters, 11 eigenvalues): 8.89, 2.80, 0.94, 0.41, 0.27, 0.19, 0.085, 0.048, 0.019, 0.013, 0.0063 (about 3.2 decades, no cluster of ~0 values; still sloppy-looking, 9 of 11 below 1).
+- Stiffest direction v1 (lam 8.9) is almost entirely `C_0` (0.99).
+- v2 (lam 2.8): k1 (+0.77) vs k2 (-0.55), i.e. the k1/k2 ratio is well constrained.
+- The sloppy tail pairs each peripheral compartment's rates: (k9, k10) -> v11, (k7, k8) -> v10, (k5, k6) -> v9, (k3, k4) -> v8.
+- v11 (sloppiest, lam 0.0063): k10 0.90, k9 0.44. The geodesic started along this and ended with only k10 running to -inf.
+
+## Why k10 is "sloppy" (checked numerically with scipy on the example1 model)
+
+- k10 appears only in the P5 loss term (`-k10*P5` in P5, `+k10*P5` in C). It acts on timescale 1/k10 = 50 and only perturbs P5 appreciably: setting k10 = 0 at the same other parameters changes P5(t=100) from 0.212 to 0.455 (large), but **k9 can absorb it**.
+- Refitting the k10=0 model to the full model's predictions, varying only k9: **k9 = 0.0258** (geodesic ended at 0.027), residual norm **0.113** (geodesic tau was 0.1146). Freeing all of k1..k9 does not help (0.1126). So the geodesic endpoint is the best k10=0 approximation, and k9 does the compensating.
+- Nearly all of the leftover residual is in P5 (0.102 of 0.113).
+- **Sloppiness is relative to the noise model.** The stat-config uses identity covariance (sigma = 1) with signals of size 0.1 to 1, so a 0.11 total mismatch over 150 values is invisible. With sigma ~ 0.05 it is ~2 sigma total (still ignorable); with sigma ~ 0.01 it would be ~11 sigma and k10 could NOT be dropped. Before trusting a reduction on real data, set a realistic `sigma` in the statistical configuration and re-run FIM.
+
+**Next steps for the reduction**
+1. Extract point (step -1) -> `parameters__s0_extracted` (or skip this and use Declare Limit with a direction of -1 on k10).
+2. Add Model: duplicate `example1` as e.g. `example1_r1`; remove `k10` from `parameter_names`, `rhs_record`, the unpacking lines in all three functions, and the `P5` equation becomes `k9 * C` only. `parameter_transforms = ["log"] * n_params` already follows `n_params`.
+3. Add Parameter Map example1 -> example1_r1. **Do not use the template's "drop the last parameter"** (`theta[:-1]`): the last parameter is `C_0`, not `k10`. Drop index 9 instead, e.g. `jnp.delete(theta, 9)` (or `np.concatenate([theta[:9], theta[10:]])`).
+4. Apply to the extracted point -> `example1_r1__initial`, then Fit Data (needs a dataset) or just run FIM Analysis on `example1_r1` with that parameter set and continue the cycle.
+
+## Round 2 (reduced model `example1_10`, 10 parameters: k1..k9, C_0)
+
+Files: `example1/results/example1_10__initial.{json,npz}` (FIM spectrum) and `example1_10__initial__s0.{json,npz}` (geodesic). The parameter set `example1_10__initial` is the map output; its values (k9 = 0.05, k7 = 0.1, ...) are the ORIGINAL start values, so the map was applied to `parameters`, **not** to the round-1 extracted point (which had k9 = 0.027). The tutorial says to apply it to the extracted point so the reduced model starts at the best k10=0 approximation. It worked anyway, but it is a deviation.
+
+- FIM: 9.01, 2.73, 0.92, 0.44, 0.33, 0.20, 0.083, 0.047, 0.018, 0.013. Almost identical to round 1 minus the removed direction. Sloppiest (lam 0.013) is the (k7, k8) pair: k8 -0.83, k7 -0.55, as predicted from the paired structure.
+- Geodesic: eigenvector_index 9 (sloppiest of 10), 544 steps, stopped_reason "boundary", **tau 0 -> 0.264** (round 1: 0.115). Final velocity is -1.000 on k8, 0 elsewhere.
+- **k8 -> 1e-5 (0.05 -> ~0)**; **k7 compensates, 0.100 -> 0.035** (the same pattern as k9 in round 1). k5, k6 shrink slightly (0.30 -> 0.26, 0.20 -> 0.17); k1..k4, k9, C_0 change < 4%.
+- Reading: P4 becomes a trap (no return flow, k8 -> 0), with k7 lowered to compensate. Next reduction: drop index 7 (k8).
+- tau is distance in data space under the current noise model (identity). Mismatch accumulates across rounds (0.115, then 0.264); with realistic sigma this is what eventually stops the reductions.
+- Local file note: `example1/example1.py` is byte-identical to `example1_10.py` (the full model file was overwritten locally; site name `example1` still holds whatever was uploaded). `parameter_map.py` still names `example1_r1` as target while the site model is `example1_10`.
+
+## Prediction plots (`example1/plots/`, scripts included)
+
+- `6_predictions_before_after.png` (round 1, `make_prediction_plot.py`): full model vs k10-dropped model at the geodesic endpoint. Max error 0.07 (P5), <= 0.02 elsewhere. Whitened mismatch norm over the 25x6 predictions = 0.1148, matching the geodesic's tau (0.1146): **tau is literally the sigma=1 prediction distance between the two models.**
+- `7_predictions_round2.png` (round 2, `make_prediction_plot_round2.py`): original full model vs 10-param model at the round-2 start vs 9-param model at the round-2 endpoint. Round-2 step norm 0.259 (geodesic tau 0.264, within 2%; the geodesic endpoint has k8 = 1e-5 rather than exactly 0). Cumulative full -> 9-param distance 0.424. Round 2's error is visible in the observed compartment itself (P4 max diff 0.16: it becomes a trap and keeps rising instead of plateauing near 0.19), and C, P1-P3 now decay too fast at late times.
+- The P5 overshoot in the round-2 plot comes from round 1: the round-2 model started with the original k9 = 0.05 instead of the compensated 0.027, so it carries round 1's naive-k9 error (0.34, vs 0.115 when properly adjusted). Apply the parameter map to the **extracted point** to avoid this.
+
+## Example 3: a simple ratio limit (`example3/`)
+
+Model: **`y = k1 * x / (k2 + x)`** (= `(k1/k2) x / (1 + x/k2)`), params k1, k2 as logs, start k1 = 200, k2 = 100 (ratio 2), one record x = 1..10, `prediction_layout=[10]`. Upload as `example3.py` (`model_id="example3"`). The user does the reduction; no reduced model or map is provided on purpose. When k1, k2 -> infinity with k1/k2 = r fixed, y -> r x, so the reduced model is `y = r * x` and the log-space map is `[theta0 - theta1]`.
+
+**First attempt failed, and why.** The original model `y = (k1/k2) * x` has an exactly rank-1 FIM (exact zero eigenvalue). The geodesic crashed in `christoffel` with `pyrelevon.api.core.IllConditionedError: rl_christoffel_dbl_contract: RL_BADCOND (4)` (it must invert the metric). **Lesson: relevon's geodesic needs a nonsingular FIM. A parameter combination that has *exactly* no effect cannot be followed; it has to be weakly constrained.** An exact ratio dependence is a limit you can only approach; a model has to sit near it, not on it.
+
+Offline checks (log-params, sigma = 1, finite-difference FIM, x = 1..10):
+
+| k1, k2 | FIM eigenvalues | ratio | sloppy eigenvector (k1, k2) |
+|---|---|---|---|
+| 20, 10 | 682, 2.8 | 4e-3 | (-0.51, -0.86) |
+| 200, 100 (chosen) | 2467, 0.23 | 9e-5 | (-0.68, -0.73) |
+| 2000, 1000 | 3009, 0.003 | 1e-6 | (-0.70, -0.71) |
+
+As k2 grows the sloppy direction approaches the pure ratio direction (-0.71, -0.71). Chosen start (200, 100) is sloppy but still conditioned like example1's spectrum. Distance to the pure `r*x` model at the start is 2.9 (sigma = 1 units); at (2000, 1000) it is 0.32.
+
+**Data** (`example3_data.npy` + `.json`, and `dataset.py`): synthetic `y = k1 x/(k2+x) + N(0, 0.3^2)` at true k1 = 250, k2 = 100 (seed 3; ratio 2.5). Offline refit with scipy drifts **along the sloppy direction to k1 = 2178, k2 = 931 (ratio 2.34)** with residual norm 1.376 (lower than the true parameters' 1.57, because noise lets the line `r*x` fit as well as the curve). The LS slope of the line model on the data is 2.32. This is the expected symptom: the data can't pin k1 and k2, only their ratio, so a fit wanders toward the ratio limit. Residual norm at the start parameters is 9.25.
+
+**Dataset upload format:** the site's dataset form wants a `.npy` binary plus a `.json` file, not `dataset.py` (that is the template's Python form). `example3_data.npy` is float64, shape (10,): the observations, flat, records concatenated in order. The `.json` schema is a GUESS modeled on the sibling artifact JSONs (`npz_filename` there, `npy_filename` here): keys `statistical_configuration`, `npy_filename`, `metadata`. If the site rejects it, copy the site's stated JSON requirements here.
+
+**Plot hooks** (`example3/statistical_configuration.py`, tested offline only): `plot_record(record)` returns `{"x": [...]}`, one x per prediction (length must equal that record's `prediction_layout` entry); `plot_predictions(values, records, observed=None)` returns a Plotly figure dict (plain JSON, no plotly import) with a predicted line and an optional observed-marker trace. `values` is the flat vector of all predictions, records concatenated in order. Both are optional here because a single-key record `{"x": array}` is inferred automatically.
+
+Also confirmed from example1: `prediction_layout` counts TOTAL outputs and `"t"` works as a time key (`"x"` is used here on the assumption any dict key is allowed, as example2's `U`, `initial`).
+
+Expected geodesic result (not yet run): k1 and k2 both increasing at about +0.7 velocity each, tau plateauing as both grow without bound.
+
+## Workflow rule: structural vs practical non-identifiability
+
+- **Structural (exact):** a parameter combination has *exactly* no effect (e.g. `y = (k1/k2) x`; only the ratio appears). The FIM has an eigenvalue at machine zero (~1e-12 or below). The geodesic crashes (`RL_BADCOND`). **Fix by hand first:** reparameterize or drop the combination (`r = k1/k2`). This costs nothing, since predictions are identical, and relevon cannot do it for you.
+- **Practical (sloppy):** the combination matters a little. The FIM spectrum is a smooth ladder with no gap to zero. This is what MBAM is for (geodesic -> boundary -> reduced model -> parameter map). Each reduction costs a small data-space mismatch (tau).
+- **Diagnostic before a geodesic:** compare the smallest FIM eigenvalue to the largest. A gap down to ~machine zero means structural: reparameterize first. A gradual slope means go straight to MBAM.
+- Most real models have only the practical kind (example1's spectrum had no gap). A reduction never just drops a parameter: it finds a combination that does not matter, and the remaining parameters shift to compensate (example1: k9 0.05 -> 0.027 when k10 -> 0).
+
 ## Open questions (update as learned)
+
+- What the LIM artifact actually contains (the integer exponents lattice chose for example1_8), and the other Orientation options in Detect limit.
+- Plot Predictions dialog still not inspected. Dataset mechanism: `example1__synthetic` exists in `test2-space` (so a synthetic data set can be made on the site), but how it was created is not yet seen.
 
 - What **Plot Predictions** does (dialog not yet inspected; Validate/Predict saves predictions as `pred_<parameters>`).
 - Syntax for `sigma`, `weights`, `whiten`, `parameter_transforms` options, `loglik_norm` — the `/docs` pages do not exist yet, so these must be learned from the template comments, examples, or by asking the relevon authors.
