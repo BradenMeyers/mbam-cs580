@@ -1,4 +1,4 @@
-*/results
-*/plots
+**/results
+**/plots
 .venv/
 *.pyc

@@ -1,0 +1,8 @@
+{
+  "statistical_configuration": "statistical_configuration",
+  "npy_filename": "torpedo_cg_data.npy",
+  "metadata": {
+    "description": "Synthetic torpedo maneuvers (PythonVehicleSimulator, fin CL 0.6, seed 3); channels ['u', 'v', 'w', 'p', 'q', 'r', 'phi', 'theta', 'psi', 'z', 'n'], time-major",
+    "source": "synthetic"
+  }
+}

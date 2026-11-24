@@ -1,0 +1,142 @@
+{
+  "records": {
+    "surge_1": {
+      "purpose": "surge",
+      "start_rpm": 1525,
+      "duration": 40,
+      "n_out": 201
+    },
+    "surge_2": {
+      "purpose": "surge",
+      "start_rpm": 700,
+      "duration": 40,
+      "n_out": 201
+    },
+    "turn_fast": {
+      "purpose": "steering",
+      "start_rpm": 1525,
+      "duration": 30,
+      "n_out": 151
+    },
+    "turn_slow": {
+      "purpose": "steering",
+      "start_rpm": 900,
+      "duration": 30,
+      "n_out": 151
+    },
+    "turn_step": {
+      "purpose": "steering",
+      "start_rpm": 1200,
+      "duration": 30,
+      "n_out": 151
+    },
+    "dive_fast": {
+      "purpose": "diving",
+      "start_rpm": 1525,
+      "duration": 30,
+      "n_out": 151
+    },
+    "dive_slow": {
+      "purpose": "diving",
+      "start_rpm": 900,
+      "duration": 30,
+      "n_out": 151
+    },
+    "combo": {
+      "purpose": "combined",
+      "start_rpm": 1200,
+      "duration": 30,
+      "n_out": 151
+    },
+    "holdout": {
+      "purpose": "holdout",
+      "start_rpm": 1100,
+      "duration": 40,
+      "n_out": 201
+    },
+    "surge_small_lo": {
+      "purpose": "surge",
+      "start_rpm": 700,
+      "duration": 40,
+      "n_out": 201
+    },
+    "surge_small_mid": {
+      "purpose": "surge",
+      "start_rpm": 1100,
+      "duration": 40,
+      "n_out": 201
+    },
+    "surge_small_hi": {
+      "purpose": "surge",
+      "start_rpm": 1400,
+      "duration": 40,
+      "n_out": 201
+    },
+    "coast_hi": {
+      "purpose": "surge",
+      "start_rpm": 1525,
+      "duration": 40,
+      "n_out": 201
+    },
+    "coast_mid": {
+      "purpose": "surge",
+      "start_rpm": 1000,
+      "duration": 40,
+      "n_out": 201
+    }
+  },
+  "output_names": [
+    "u",
+    "v",
+    "w",
+    "p",
+    "q",
+    "r",
+    "phi",
+    "theta",
+    "psi",
+    "z"
+  ],
+  "sigma": [
+    0.01,
+    0.01,
+    0.01,
+    0.002,
+    0.002,
+    0.002,
+    0.005,
+    0.005,
+    0.005,
+    0.02
+  ],
+  "sigma_rpm": 10.0,
+  "fin_cl": 0.6,
+  "sim_dt": 0.002,
+  "out_hz": 5.0,
+  "in_hz": 50.0,
+  "preroll": 80.0,
+  "seed": 3,
+  "true_params": {
+    "Xud": 0.8389085933377652,
+    "Yvd": 29.43763661573727,
+    "Zwd": 29.43763661573727,
+    "Kpd": 0.03360482392879167,
+    "Mqd": 3.4262101147236135,
+    "Nrd": 3.4262101147236135,
+    "Xu": 1.5934146784569005,
+    "Yv": 3.0233510795768757,
+    "Zw": 3.0233510795768757,
+    "Kp": 0.5885193649140638,
+    "Mq": 10.787267243260233,
+    "Nr": 7.453979431507365,
+    "CD0": 0.05595961914206819,
+    "CLa": 0.2659967942359403,
+    "Cd2D": 1.1977288343558283,
+    "CLdr": 0.6,
+    "CLds": 0.6,
+    "zg": 0.02,
+    "tprop": 0.1,
+    "kq": 0.1
+  },
+  "note": "Simulator: PythonVehicleSimulator torpedo.py, all fin CL overridden to FIN_CL, V_c = 0. x0 is the TRUE state."
+}

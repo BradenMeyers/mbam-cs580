@@ -1,0 +1,8 @@
+{
+  "statistical_configuration": "statistical_configuration",
+  "npy_filename": "torpedo_steering_data.npy",
+  "metadata": {
+    "description": "Synthetic torpedo steering measurements (sensor noise, seed 3); channels ['v', 'r', 'psi'] time-major per record",
+    "source": "synthetic"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "statistical_configuration": "statistical_configuration",
+  "npy_filename": "torpedo_diving_data.npy",
+  "metadata": {
+    "description": "Synthetic torpedo diving measurements (sensor noise, seed 3); channels ['w', 'q', 'theta', 'z'] time-major per record",
+    "source": "synthetic"
+  }
+}
