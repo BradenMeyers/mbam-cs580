@@ -1,4 +1,19 @@
-**/results
-**/plots
 .venv/
+__pycache__/
 *.pyc
+
+# Job output (downloaded relevon artifacts, local geodesics/fits/Monte Carlo runs)
+**/results
+
+# Rendered figures and plot caches; the make_*.py scripts in plots/ are tracked
+**/plots/*.png
+**/plots/*.npz
+
+# torpedo CG/CB scenario files: all regenerable from the scripts
+#   make_data.py --tag T          -> sim/data/maneuvers__T.*  (+ sim/logs/T.log)
+#   export_data.py --maneuvers T  -> torpedo_cg/data/statistical_configuration__T.py, torpedo_cg_data__T.*
+#   cb_study.py --tag T           -> torpedo_cg/parameters/parameters_cgb__T.py
+torpedo/sim/data/maneuvers__*
+torpedo/sim/logs/
+torpedo/torpedo_cg/data/*__*
+torpedo/torpedo_cg/parameters/parameters_cgb__*.py

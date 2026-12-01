@@ -22,6 +22,8 @@ import jax.numpy as jnp
 from scipy.optimize import least_squares
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+from _paths import DATA as DATA_DIR, PARAMS, RESULTS, SIM_DATA, find  # noqa: E402
 
 # parameters.py imports relevon.Parameters; stand in for it locally
 _rel = types.ModuleType("relevon")
@@ -30,7 +32,7 @@ sys.modules.setdefault("relevon", _rel)
 
 
 def load(name):
-    spec = importlib.util.spec_from_file_location(name, HERE / f"{name}.py")
+    spec = importlib.util.spec_from_file_location(name, find(name))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -40,11 +42,11 @@ model = load("torpedo_cg")
 sc = load("statistical_configuration")
 prm = load("parameters")
 names = model.parameter_names
-data = np.load(HERE / "torpedo_cg_data.npy")
+data = np.load(DATA_DIR / "torpedo_cg_data.npy")
 sigma = np.asarray(sc.kwargs["sigma"])
 CH = sc.CHANNELS
 NCH = len(CH)
-rec_names = [line.split("#")[1].strip() for line in (HERE / "statistical_configuration.py").read_text().splitlines()
+rec_names = [line.split("#")[1].strip() for line in (DATA_DIR / "statistical_configuration.py").read_text().splitlines()
              if line.strip().startswith("dict(  #")]
 th0 = np.asarray(prm.parameters.values, float)
 
@@ -96,8 +98,8 @@ for j in range(1, 7):
     print(f"   sloppy #{j} (lam={lam[-j]:.2g}): " + ", ".join(f"{names[k]} {v[k]:+.2f}" for k in top if abs(v[k]) > 0.1))
 
 # 5) holdout
-z = np.load(HERE.parent / "sim" / "data" / "maneuvers.npz")
-meta = json.loads((HERE.parent / "sim" / "data" / "maneuvers.json").read_text())
+z = np.load(SIM_DATA / "maneuvers.npz")
+meta = json.loads((SIM_DATA / "maneuvers.json").read_text())
 hold = dict(t=z["holdout__t_out"], t_in=z["holdout__t_in"], rpm_cmd=z["holdout__rpm_cmd"],
             fin_cmd=z["holdout__fin_cmd"], x0=np.append(z["holdout__x0"], z["holdout__rpm"][0]))
 y_obs = np.column_stack([z["holdout__y_meas"], z["holdout__rpm_meas"]])
@@ -108,6 +110,6 @@ for lbl, th in [("nominal", th0), ("fitted", sol.x)]:
     print(f"\n5) holdout, {lbl}: chi2/N = {c2.mean():.2f}  per channel: " +
           " ".join(f"{c}={v:.1f}" for c, v in zip(CH, c2)))
 
-(HERE / "results").mkdir(exist_ok=True)
-np.savez(HERE / "results" / "fit.npz", theta_nominal=th0, theta_fit=sol.x, F=F, eigenvalues=lam,
+(RESULTS).mkdir(exist_ok=True)
+np.savez(RESULTS / "fit.npz", theta_nominal=th0, theta_fit=sol.x, F=F, eigenvalues=lam,
          eigenvectors=V, parameter_names=np.array(names), residual=sol.fun)

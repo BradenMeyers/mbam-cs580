@@ -83,6 +83,18 @@
       "start_rpm": 1000,
       "duration": 40,
       "n_out": 201
+    },
+    "test_dive_lowspeed": {
+      "purpose": "test",
+      "start_rpm": 600,
+      "duration": 40,
+      "n_out": 201
+    },
+    "test_dive_speedramp": {
+      "purpose": "test",
+      "start_rpm": 500,
+      "duration": 40,
+      "n_out": 201
     }
   },
   "output_names": [

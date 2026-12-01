@@ -9,6 +9,13 @@ then a designed input sequence. Saved per record:
 
 Run:  python3 torpedo/sim/make_data.py        (from MBAM/)
 Out:  torpedo/sim/data/maneuvers.npz, torpedo/sim/data/maneuvers.json
+
+CG/CB scenarios (simulator object adjusted after construction; torpedo.py itself is not edited):
+      python3 torpedo/sim/make_data.py --rb 0,0,-0.02 --rg 0,0,0 --tag cb_up2
+  r_bb (CB) and r_bg (CG) relative to the simulator's CO (the hull point where lift/drag and thrust act).
+  MRB, M, Minv and the roll/pitch natural frequencies are recomputed. The simulator's roll/pitch damping is
+  built from M[3][3], M[4][4], so it changes slightly with r_bg (m zg^2 terms).
+Out:  torpedo/sim/data/maneuvers__<tag>.npz/.json
 """
 import json
 import sys
@@ -22,7 +29,7 @@ sys.path.insert(0, str(ROOT / "PythonVehicleSimulator" / "src"))
 sys.path.insert(0, str(HERE.parent / "common"))
 
 from python_vehicle_simulator.vehicles.torpedo import torpedo  # noqa: E402
-from python_vehicle_simulator.lib.gnc import attitudeEuler       # noqa: E402
+from python_vehicle_simulator.lib.gnc import attitudeEuler, Hmtrx  # noqa: E402
 from torpedo_model import OUTPUT_NAMES, PARAM_NAMES, TRUE_PARAMS  # noqa: E402
 
 SIM_DT = 0.002          # simulator step (Euler); small so discretization << sensor noise
@@ -78,12 +85,32 @@ MANEUVERS = {
     # coast-downs: prop cut to 0 (no thrust, deceleration is drag only), then restarted from low speed
     "coast_hi": (1525, 40, lambda t: np.append(fins(), _piecewise(t, [(5, 0), (30, 1000)], 1525)), "surge"),
     "coast_mid": (1000, 40, lambda t: np.append(fins(), _piecewise(t, [(5, 0), (25, 1525)], 1000)), "surge"),
+    # TEST ONLY (never exported for fitting): heave at speeds the training dives do not cover, where Zw matters
+    "test_dive_lowspeed": (600, 40, lambda t: np.append(fins(ds=_pulses(t, [(2, 8, 8 * DEG), (8, 14, -8 * DEG), (20, 26, 10 * DEG), (26, 32, -10 * DEG)])), 600), "test"),
+    "test_dive_speedramp": (500, 40, lambda t: np.append(fins(ds=6 * DEG * np.sin(2 * np.pi * t / 8)), 500 + 1000 * min(t / 30, 1.0)), "test"),
 }
+
+
+GEOMETRY = None         # (r_bb, r_bg) override for CG/CB scenarios; None = simulator default
+
+
+def set_geometry(veh, r_bb, r_bg):
+    """Move the CB and CG (relative to the CO) and recompute everything the simulator derived from them."""
+    MRB_CG = Hmtrx(-veh.r_bg).T @ veh.MRB @ Hmtrx(-veh.r_bg)     # back to the CG (H(r)^-1 = H(-r))
+    veh.r_bb, veh.r_bg = np.asarray(r_bb, float), np.asarray(r_bg, float)
+    veh.MRB = Hmtrx(veh.r_bg).T @ MRB_CG @ Hmtrx(veh.r_bg)
+    veh.M = veh.MRB + veh.MA
+    veh.Minv = np.linalg.inv(veh.M)
+    bg = veh.r_bg[2] - veh.r_bb[2]
+    veh.w_roll = np.sqrt(veh.W * bg / veh.M[3][3])
+    veh.w_pitch = np.sqrt(veh.W * bg / veh.M[4][4])
 
 
 def simulate(start_rpm, duration, schedule, dt=SIM_DT, preroll=PREROLL):
     """Pre-roll then run the schedule. Returns sim-rate arrays for the maneuver part (t from 0)."""
     veh = torpedo()
+    if GEOMETRY is not None:
+        set_geometry(veh, *GEOMETRY)
     for fin_act in veh.actuators[:4]:
         fin_act.CL = FIN_CL
     eta = np.zeros(6)
@@ -100,6 +127,8 @@ def simulate(start_rpm, duration, schedule, dt=SIM_DT, preroll=PREROLL):
             # controller runs at IN_HZ and holds its command (as a real autopilot/logger does)
             t_ctrl = np.floor((i - n_pre) * dt * IN_HZ + 1e-9) / IN_HZ
             uc = np.asarray(schedule(t_ctrl), float)
+        if i == n_pre:
+            eta[2] = 10.0                        # every maneuver starts at 10 m (the pre-roll spin-up dives a little)
         if i >= n_pre:
             T.append((i - n_pre) * dt)
             fin_act = np.array([a.u_actual_fin for a in veh.actuators[:4]])
@@ -111,7 +140,7 @@ def simulate(start_rpm, duration, schedule, dt=SIM_DT, preroll=PREROLL):
     return np.array(T), np.array(X), np.array(U_cmd), np.array(U_act)
 
 
-def main(seed=3):
+def main(seed=3, tag=""):
     rng = np.random.default_rng(seed)
     out, index = {}, {}
     for name, (n0, dur, sched, purpose) in MANEUVERS.items():
@@ -134,14 +163,28 @@ def main(seed=3):
               f"  |r|max={np.abs(X[:,5]).max():.3f}  |q|max={np.abs(X[:,4]).max():.3f}  |phi|max={np.abs(X[:,6]).max():.3f}")
     d = HERE / "data"
     d.mkdir(exist_ok=True)
-    np.savez(d / "maneuvers.npz", **out)
+    stem = f"maneuvers__{tag}" if tag else "maneuvers"
+    np.savez(d / f"{stem}.npz", **out)
     meta = dict(records=index, output_names=OUTPUT_NAMES, sigma=SIGMA.tolist(), sigma_rpm=SIGMA_RPM, fin_cl=FIN_CL, sim_dt=SIM_DT,
                 out_hz=OUT_HZ, in_hz=IN_HZ, preroll=PREROLL, seed=seed,
                 true_params=dict(zip(PARAM_NAMES, TRUE_PARAMS.tolist())),
                 note="Simulator: PythonVehicleSimulator torpedo.py, all fin CL overridden to FIN_CL, V_c = 0. x0 is the TRUE state.")
-    (d / "maneuvers.json").write_text(json.dumps(meta, indent=2))
-    print("saved", d / "maneuvers.npz")
+    if GEOMETRY is not None:
+        meta["r_bb"], meta["r_bg"] = [list(map(float, v)) for v in GEOMETRY]
+        meta["note"] += (" CB/CG moved (r_bb, r_bg relative to the CO); MRB/M/w_roll/w_pitch recomputed, so the"
+                         " simulator's roll/pitch damping (from M[3][3], M[4][4]) shifts slightly.")
+    (d / f"{stem}.json").write_text(json.dumps(meta, indent=2))
+    print("saved", d / f"{stem}.npz")
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--rb", help="CB relative to the CO, 'x,y,z' (m)")
+    ap.add_argument("--rg", help="CG relative to the CO, 'x,y,z' (m)")
+    ap.add_argument("--tag", default="", help="output name: maneuvers__<tag>")
+    a = ap.parse_args()
+    if a.rb or a.rg:
+        assert a.rb and a.rg and a.tag, "--rb, --rg and --tag go together"
+        GEOMETRY = ([float(v) for v in a.rb.split(",")], [float(v) for v in a.rg.split(",")])
+    main(tag=a.tag)
