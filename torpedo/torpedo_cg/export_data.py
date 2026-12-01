@@ -11,6 +11,9 @@ Run from MBAM/:  python3 torpedo/torpedo_cg/export_data.py            (11 channe
                  python3 torpedo/torpedo_cg/export_data.py --maneuvers cb_up2
                      reads sim/data/maneuvers__cb_up2.npz (a CG/CB scenario from make_data.py --tag) and writes
                      statistical_configuration__cb_up2.py, torpedo_cg_data__cb_up2.npy/.json
+                 python3 torpedo/torpedo_cg/export_data.py --records surge_1,turn_fast,dive_fast --tag min3
+                     keep only the named records (reduced experiment design) -> statistical_configuration__min3.py,
+                     torpedo_cg_data__min3.npy/.json
 """
 import json
 import sys
@@ -25,7 +28,11 @@ DATA = SIM_DATA
 NO_RPM = "--no-rpm" in sys.argv
 MAN_TAG = sys.argv[sys.argv.index("--maneuvers") + 1] if "--maneuvers" in sys.argv else ""
 MAN_STEM = f"maneuvers__{MAN_TAG}" if MAN_TAG else "maneuvers"
-SUFFIX = f"__{MAN_TAG}" if MAN_TAG else ""
+REC_LIST = sys.argv[sys.argv.index("--records") + 1].split(",") if "--records" in sys.argv else None
+REC_TAG = sys.argv[sys.argv.index("--tag") + 1] if "--tag" in sys.argv else ""
+if REC_LIST and not REC_TAG:
+    sys.exit("--records needs --tag <name> for the output files")
+SUFFIX = (f"__{MAN_TAG}" if MAN_TAG else "") + (f"__{REC_TAG}" if REC_TAG else "")
 CHANNELS = ["u", "v", "w", "p", "q", "r", "phi", "theta", "psi", "z"] + ([] if NO_RPM else ["n"])
 SC_NAME = ("statistical_configuration_norpm" if NO_RPM else "statistical_configuration") + SUFFIX
 DATA_NAME = ("torpedo_cg_norpm_data" if NO_RPM else "torpedo_cg_data") + SUFFIX
@@ -46,6 +53,11 @@ def main():
     meta = json.loads((DATA / f"{MAN_STEM}.json").read_text())
     z = np.load(DATA / f"{MAN_STEM}.npz")
     names = [n for n, r in meta["records"].items() if r["purpose"] not in ("holdout", "test")]
+    if REC_LIST:
+        bad = [n for n in REC_LIST if n not in names]
+        if bad:
+            sys.exit(f"unknown or non-training records {bad}; available: {names}")
+        names = [n for n in names if n in REC_LIST]
     sigma_ch = np.asarray(meta["sigma"]) if NO_RPM else np.append(meta["sigma"], meta["sigma_rpm"])
 
     recs, data = [], []

@@ -66,6 +66,8 @@ ap.add_argument("--rtol", type=float, default=1e-3)
 ap.add_argument("--atol", type=float, default=1e-4)
 ap.add_argument("--boundary-tol", type=float, default=1e-3,
                 help="stop when data-space speed |J u| falls below this fraction of its starting value")
+ap.add_argument("--fim-only", type=int, default=0, metavar="K",
+                help="print the FIM spectrum at the start point and the K sloppiest eigenvectors, then exit")
 args = ap.parse_args()
 
 model = load(args.model)
@@ -121,6 +123,15 @@ else:
     th0 = np.asarray(prm.parameters.values, float)
     J0 = np.asarray(jac(jnp.asarray(th0)))
     lam0, V0 = np.linalg.eigh(J0.T @ J0)                     # ascending: column 0 = sloppiest
+    if args.fim_only:
+        print(f"{len(sigma)} observations; eigenvalues (ascending):", " ".join(f"{l:.3g}" for l in lam0))
+        for k in range(args.fim_only):
+            v = V0[:, k]
+            print(f"  dir {k}: lam {lam0[k]:.3g}  sd {1 / np.sqrt(max(lam0[k], 1e-300)):.3g}  " +
+                  ", ".join(f"{names[i]} {v[i]:+.2f}" for i in np.argsort(-np.abs(v))[:5] if abs(v[i]) > 0.1))
+        np.savez(RESULTS / f"fim_{args.statconfig}.npz", eigenvalues=lam0, eigenvectors=V0,
+                 parameter_names=np.array(names), theta=th0)
+        sys.exit(0)
     u0 = V0[:, args.direction].copy()
     u0 *= -np.sign(u0[np.argmax(np.abs(u0))])                # default: largest component negative (log param -> 0)
     if args.reverse:

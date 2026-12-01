@@ -272,6 +272,61 @@ The real target: the PythonVehicleSimulator torpedo (`../PythonVehicleSimulator/
   point where thrust AND hull lift/drag act. On a real vehicle those lines differ, and r_b will absorb that difference.
   Make the thrust line and hull-force point separate parameters before trusting r_b physically.
 
+## Reduced experiment design: which parameters go sloppy with fewer maneuvers (2026-11-30)
+
+`export_data.py --records a,b,c --tag NAME` writes `data/statistical_configuration__NAME.py` + `torpedo_cg_data__NAME.*`
+(uploadable). `geodesic.py --fim-only K` prints the spectrum + K sloppiest eigenvectors and exits.
+`summarize_geodesics.py "results/<glob>.npz"` tabulates boundary, tau, running-off params, compensation.
+Scenarios: orig8 (no small-step/coast records), one_each (surge_1, turn_fast, dive_fast), fast_only (surge_small_hi,
+turn_fast, dive_fast), slow_only (surge_small_lo, turn_slow, dive_slow), no_surge (turn_step, dive_slow, combo),
+combo_only (combo), surge_only (surge_1, surge_2, coast_hi).
+- Full 26-param model: with few records Zw becomes the sloppiest (lam down to 2e-4), Xud second. surge_only is
+  STRUCTURAL (Kf, Tf exact zeros, Ccf ~4e-6: fins never move) -> not a geodesic case.
+- Geodesics on torpedo_cg_24 at parameters_24 (Xud, Zw already dropped), all stopped at "boundary":
+
+| scenario, dir | start lam | boundary | tau | compensation (log) |
+|---|---|---|---|---|
+| combo_only 0 | 0.075 | CD2 -> 0 | 0.25 | T2n +0.14, CD1 -0.13 |
+| combo_only 1 | 0.66 | T2n -> 0 | 0.98 | CD1 +0.59, T1 -0.38, CD2 -0.29, CL_alpha -0.18 |
+| slow_only 0 | 1.4 | T2n -> 0 | 1.73 | CD2 -2.0, CD1 +0.61, T1 -0.37 |
+| no_surge 0 | 1.9 | T2n -> 0 | 1.81 | CD2 -1.15, CD1 +0.58, T1 -0.39 |
+| fast_only 0 | 6.3 | T2n -> 0 | 3.04 | CD1 +0.56, T1 -0.41, CD2 -0.34, Yv -0.22 |
+| one_each 2 | 61 | T2n -> 0 | 9.98 | CD1 +0.54, T1 -0.43 |
+| slow_only 2 | 5.1 | K2n -> 0 | 2.87 | K1 -0.75, Yv +0.20 |
+| combo_only 2 | 7.2 | K2n -> 0 | 3.67 | K1 -0.71, Yv +0.29, Kp -0.27 |
+| no_surge 2 | 15 | K2n -> 0 | 5.14 | K1 -0.76, Yv +0.34, Tn -0.17 |
+| one_each 0 | 15 | Yv -> 0 | 4.02 | K2n, K1, Kp, Ccf, Izz, Kf all ~+0.1 |
+
+- Order of new limits after Xud, Zw, Yv as maneuvers are removed: **CD2 -> T2n -> K2n** (the speed-dependent prop
+  terms and the quadratic drag). T2n -> 0 = thrust T1 n|n| only; the speed-dependent thrust loss is absorbed by more
+  drag (CD1 U^2) and less T1. The coast-downs and small rpm steps separate thrust from drag (T2n-direction lam: 1.1e3
+  with all 13 records, 214 without them (orig8), 1-6 with three records). K2n -> 0 is the same for the prop roll
+  torque, absorbed by K1, Yv, Kp.
+- Single geodesics only (no chained reductions), start point = full-data round-2 endpoint, not refit per scenario.
+
+### Chained reductions on one subset, then predict everything (2026-11-30)
+
+`subset_reduction.py --statconfig statistical_configuration__<subset> [--fix Tn=0.02] [--tau-max X] [--tag deep]`:
+FIM -> geodesic -> pin the single log-param that runs to 0 (log -40) -> next round from the geodesic endpoint; stops on
+tau > tau-max, a non-simple limit, a time constant -> 0, or no boundary. Saves `results/subset_<tag>.npz`
+(`theta_levels` = point after each reduction). `evaluate_subset.py <tag> ladder` refits every level to the subset and
+scores chi2/N on all 16 maneuvers; `evaluate_subset.py <tag> <level>` compares full (fit to all 13, cached
+`results/fit_all13.npz`), full (subset fit), reduced (subset fit) -> `plots/subset_<tag>_{ladder,scores,timeseries}.png`.
+- **Baseline pitfall:** nominal `parameters.py` is NOT the all-data fit on the current data (chi2/N ~5); the
+  all-data fit is chi2/N 1.016. Old `results/fit.npz` predates the 12:42 data re-export.
+- constant_rpm (all turns + dives, no rpm changes): **Tn is structural** (exact zero eigenvalue, rpm never steps).
+  Fixed at Tn = 0.02 s (quasi-steady; Tn -> 0 is RK4-unstable at h = 0.04). Chain: Xud 0.29, Zw 1.11, T2n 2.05,
+  K2n 2.21, CD2 4.44, Yv 8.94, then Xu 126 (stop). 19 free parameters.
+- fast_only (turn_fast, dive_fast, surge_small_hi): Zw 0.01, Xud 0.20, T2n 2.72, Yv 3.32, CD2 4.84, K2n 7.19; round 7
+  has no boundary (Xu up / CD1 down, speed grows, lstsq SVD failure). 20 free parameters.
+- Result (both): subset chi2/N stays 0.95-1.02 at every level (each step's Delta chi2 = tau^2 is detectable, but
+  spread over 5-8k observations it moves chi2/N by ~0.01). Other maneuvers stay ~1 EXCEPT: **the T2n step breaks the
+  coast-downs** (coast_hi 1.1 -> 12-16, coast_mid -> 8-10, final dead-reckoning error 0.07-0.13 m -> 2.3-3.5 m;
+  the reduced model decelerates too fast with the prop off, because CD1 was raised to stand in for the speed-dependent
+  thrust loss) and surge_2 degrades to 1.5-1.8. Turns, dives, holdout, low-speed and speed-ramp dive tests stay ~1.
+- Even the FULL model fitted only to constant_rpm misses the coast-downs (chi2/N 2.6, 2.0; DR error 0.7-0.9 m):
+  the thrust/drag split is unconstrained by that subset whether or not it is reduced.
+
 ## Open questions (update as learned)
 
 - What the LIM artifact actually contains (the integer exponents lattice chose for example1_8), and the other Orientation options in Detect limit.
