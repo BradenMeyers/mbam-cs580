@@ -17,11 +17,14 @@ Two rounds are reported here:
 | `torpedo_cgb_28` | 28 | surge added mass removed | **Xud → 0** | 0.94 | Xu, CD1, CD2, T1, T2n all scaled by m/(m+Xud) (−2.7 %) |
 | `torpedo_cgb_27` | 27 | linear heave damping removed | **Zw → 0** | 2.72 | hull lift CL_alpha +4.6 %, quadratic drag CD2 +6.6 % |
 
-![Reduction geodesics](figures/reduction.png)
+![Reduction geodesics](figures/fig1_geodesics.png)
 
-*Left: τ, the distance travelled in data space (prediction difference in units of the sensor noise σ). It
-plateaus while the dropped parameter keeps falling at unit speed in log space (right). That pattern is the
-signature of a manifold boundary.*
+*Fig. 1: The first two MBAM rounds. (a) FIM eigenvalues at the start of each round, with the followed (sloppiest)
+direction highlighted. (b) τ, the distance travelled in data space in units of the sensor noise σ. It plateaus
+at the boundary while the dropped parameter keeps running to 0. (c) How the other parameters shift to compensate.
+This figure was made on `torpedo_cg`, the same model with the CB pinned at the hull reference point
+(26 → 25 → 24 parameters). The `torpedo_cgb` chain reaches the same two limits with the same compensation, and its
+τ is 0.94 and 2.72 (vs. 0.94 and 2.76 here).*
 
 ---
 
@@ -41,16 +44,16 @@ parameters/                     relevon parameter sets and parameter maps
 data/
   statistical_configuration.py    13 maneuvers (inputs, initial states), output layout, sensor sigma
   torpedo_cg_data.npy / .json     synthetic dataset (25,443 noisy observations) in relevon's upload format
+  maneuvers.npz / .json           raw simulator output (true states, inputs, noisy outputs) for all 16 maneuvers
 scripts/
   geodesic.py                     local MBAM geodesic (FIM, sloppy direction, boundary detection)
   check_reduction.py              verifies both parameter maps and reduced models against the geodesics
   summarize_geodesics.py          one-paragraph summary of saved geodesic runs
-  make_figures.py                 the figures in this README
   _paths.py                       folder layout shared by the scripts
 noise_study/                    sensor-noise study (see below)
   torpedo_cg_25.py, parameters_25.py, run_noise_study.sh
 results/                        geodesic outputs (.npz) behind every number in this README
-figures/                        README figures
+figures/                        Fig. 0, 1, 4 (PNG + PDF) and the scripts that make them (make_all.sh, style.py)
 ```
 
 The **official submission** is the reduction chain: the three models, the two parameter maps, the parameter
@@ -97,6 +100,14 @@ Synthetic data from the open-source PythonVehicleSimulator torpedo (known truth)
 each, 0.8–2.55 m/s), sampled at 5 Hz: 2 surge runs, 3 turns, 2 dives, 1 combined, 3 small-rpm-step runs,
 2 coast-downs. Sensor noise σ: DVL 0.01 m/s, gyro 0.002 rad/s, attitude 0.005 rad, depth 0.02 m, rpm 10.
 The statistical configuration passes these as a per-observation `sigma`, so the FIM and τ are in noise units.
+
+![Maneuvers](figures/fig0_maneuvers.png)
+
+*Fig. 0: Four of the 13 training maneuvers. (a) Top view and (b) side view of the true paths, all starting at
+10 m depth heading north. (c–e) The input commands: propeller rpm, rudder and stern plane. The coast-down
+(propeller off for 25 s) separates thrust from drag. Turns and dives excite the sway/yaw and heave/pitch
+dynamics.*
+
 The generator scripts (`make_data.py`, `export_data.py`) are on the `practice` branch. They need a local copy
 of PythonVehicleSimulator.
 
@@ -154,7 +165,10 @@ one sensor group's σ inflated at a time. This study was run on `torpedo_cg_25`,
 `torpedo_cgb_28` with the CB fixed at the hull reference point (25 parameters). Its round-2 geodesic is almost
 identical (Zw → 0, τ = 2.76 vs 2.72).
 
-![Noise study](figures/noise_study.png)
+![Noise study](figures/fig4_sensor_noise.png)
+
+*Fig. 4: (a) FIM eigenvalue of the Zw direction and (b) τ at the Zw → 0 boundary when one sensor group's σ is
+inflated. Dashed line: τ = 1. Gray: control, where every σ is ×3.*
 
 | Scenario | σ change | start λ (Zw) | τ | Compensation |
 |---|---|---|---|---|
@@ -203,7 +217,7 @@ python scripts/geodesic.py                                                      
 python scripts/geodesic.py --model torpedo_cgb_28 --params parameters_cgb_28     # round 2 (~4 min)
 python scripts/check_reduction.py                                                # verify the chain
 python scripts/summarize_geodesics.py "results/torpedo_cgb*__s0.npz"
-python scripts/make_figures.py
+bash figures/make_all.sh                                                         # Fig. 0, 1, 4
 ```
 
 The upload files import `relevon` only for the `Parameters` class and the `parameter_reduction` decorator. The

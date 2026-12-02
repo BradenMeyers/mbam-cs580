@@ -11,5 +11,6 @@ relevon-tutorial.html
 results/*
 !results/torpedo_cgb__s0.npz
 !results/torpedo_cgb_28__s0.npz
+!results/torpedo_cg__s0.npz
 !results/torpedo_cg_25__s0.npz
 !results/torpedo_cg_25__s0__*.npz
