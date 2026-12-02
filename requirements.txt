@@ -1,0 +1,7 @@
+# Local scripts (geodesic, checks, figures). Tested with these versions on Python 3.12, CPU only.
+# The model/parameter/stat-config files themselves only need numpy and jax (relevon provides them on the site).
+jax==0.12.1
+jaxlib==0.12.1
+numpy==2.5.5
+scipy==1.18.1
+matplotlib==3.11.2

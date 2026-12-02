@@ -1,8 +1,0 @@
-{
-  "statistical_configuration": "statistical_configuration",
-  "npy_filename": "torpedo_full_data.npy",
-  "metadata": {
-    "description": "Synthetic torpedo full measurements (sensor noise, seed 3); channels ['u', 'v', 'w', 'p', 'q', 'r', 'phi', 'theta', 'psi', 'z'] time-major per record",
-    "source": "synthetic"
-  }
-}

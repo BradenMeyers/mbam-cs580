@@ -1,8 +1,0 @@
-{
-  "statistical_configuration": "statistical_configuration",
-  "npy_filename": "torpedo_surge_data.npy",
-  "metadata": {
-    "description": "Synthetic torpedo surge measurements (sensor noise, seed 3); channels ['u'] time-major per record",
-    "source": "synthetic"
-  }
-}

@@ -1,8 +1,0 @@
-{
-  "statistical_configuration": "statistical_configuration",
-  "npy_filename": "example3_data.npy",
-  "metadata": {
-    "description": "Synthetic y = k1 x/(k2+x) + N(0, 0.3^2); true k1=250, k2=100 (k1/k2 = 2.5)",
-    "source": "synthetic"
-  }
-}
